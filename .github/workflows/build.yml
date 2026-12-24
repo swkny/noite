@@ -1,0 +1,23 @@
+name: Compilar Noite
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npx --yes @tauri-apps/cli@2 build
+      - name: Publicar o setup em Releases
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $setup = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          if (-not $setup) { throw "setup nao encontrado" }
+          Copy-Item $setup.FullName Noite-setup.exe
+          gh release create "v0.1.$env:GITHUB_RUN_NUMBER" Noite-setup.exe --target $env:GITHUB_SHA --title "Noite 0.1.$env:GITHUB_RUN_NUMBER" --notes "Instalador do Noite para Windows."

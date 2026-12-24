@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "Só a interface do navegador fala com o Rust; os sites não.",
+  "webviews": ["ui"],
+  "permissions": ["core:default"]
+}
