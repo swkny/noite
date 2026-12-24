@@ -16,10 +16,10 @@ Envie o conteúdo desta pasta (incluindo `.github`) para um repositório públic
 `main`. O GitHub compila e publica o `Noite-setup.exe` na página Releases.
 
 ## Atalhos
-Ctrl+T nova aba · Ctrl+W fechar · Ctrl+L barra · Ctrl+Shift+N anônima
+Ctrl+T nova aba · Ctrl+W fechar · Ctrl+L barra · Ctrl+D favoritar · Ctrl+Shift+N anônima
 (funcionam com o foco na barra do navegador, não dentro de um site).
 
 ## Limites desta primeira versão
-- Sem histórico salvo, favoritos, gerenciador de downloads ou extensões.
+- Sem gerenciador de downloads ou extensões.
 - "Conta" é só um nome local, sem sincronização.
 - Logins que abrem janela pop-up podem falhar (o pop-up vira aba).

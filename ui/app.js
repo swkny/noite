@@ -7,6 +7,17 @@ const store = {
   set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
 };
 
+const load = (k, d) => { try { return JSON.parse(store.get(k)) ?? d; } catch { return d; } };
+const save = (k, v) => store.set(k, JSON.stringify(v));
+let favorites = load("favorites", [
+  { name: "YouTube", url: "https://www.youtube.com/" },
+  { name: "WhatsApp", url: "https://web.whatsapp.com/" },
+  { name: "Gmail", url: "https://mail.google.com/" },
+  { name: "Instagram", url: "https://www.instagram.com/" },
+  { name: "Wikipédia", url: "https://pt.wikipedia.org/" },
+]);
+let visits = load("history", []);
+
 let tabs = [], active = null, panel = null, seq = 0;
 const current = () => tabs.find((t) => t.id === active);
 
@@ -71,6 +82,58 @@ async function go(text) {
 
 const titleOf = (t) => t.title || (t.anon ? "Aba anônima" : "Nova aba");
 
+function toggleFavorite(url, name) {
+  const found = favorites.some((f) => f.url === url);
+  favorites = found ? favorites.filter((f) => f.url !== url) : [...favorites, { name, url }];
+  save("favorites", favorites);
+  render();
+}
+
+// Abas anônimas nunca entram no histórico
+function remember(t) {
+  if (t.anon || !/^https?:/.test(t.url)) return;
+  visits = [{ url: t.url, name: t.title || t.url }, ...visits.filter((v) => v.url !== t.url)].slice(0, 100);
+  save("history", visits);
+}
+
+function renderSaved() {
+  $("#shortcuts").replaceChildren(...favorites.map((f) => {
+    const box = document.createElement("div");
+    box.className = "shortcut";
+    const open = document.createElement("button");
+    open.className = "open";
+    open.title = f.url;
+    const letter = document.createElement("b");
+    letter.textContent = (f.name[0] || "?").toUpperCase();
+    const label = document.createElement("span");
+    label.textContent = f.name;
+    open.append(letter, label);
+    open.onclick = () => go(f.url);
+    const remove = document.createElement("button");
+    remove.className = "remove";
+    remove.title = "Remover atalho";
+    remove.textContent = "×";
+    remove.onclick = () => toggleFavorite(f.url);
+    box.append(open, remove);
+    return box;
+  }));
+  $("#history").replaceChildren(...visits.map((v) => {
+    const b = document.createElement("button");
+    b.textContent = v.name;
+    b.title = v.url;
+    b.onclick = () => go(v.url);
+    return b;
+  }));
+}
+
+function tick() {
+  const now = new Date(), h = now.getHours();
+  const greeting = h < 5 ? "Boa noite" : h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
+  const name = store.get("name", "").trim();
+  $("#clock").textContent = now.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  $("#hello").textContent = current()?.anon ? "Aba anônima: nada entra no histórico" : greeting + (name ? ", " + name : "");
+}
+
 function render() {
   const t = current();
   $("#tabs").replaceChildren(...tabs.map((tab) => {
@@ -96,10 +159,13 @@ function render() {
   const address = $("#address input");
   if (document.activeElement !== address) address.value = t.url;
   $("#home").hidden = !!t.url;
-  $("#hello").textContent = t.anon ? "anônimo" : "noite";
   for (const id of ["back", "forward", "reload"]) $("#" + id).disabled = !t.url;
   const name = store.get("name", "").trim();
-  $("#hello").title = name;
+  const saved = favorites.some((f) => f.url === t.url);
+  $("#star").disabled = !t.url;
+  $("#star").classList.toggle("on", saved);
+  tick();
+  renderSaved();
   $("#account").textContent = name ? name[0].toUpperCase() : "?";
 }
 
@@ -121,6 +187,9 @@ for (const f of [$("#address"), $("#search")]) {
   };
 }
 $("#address input").onfocus = (e) => e.target.select();
+$("#star").onclick = () => { const t = current(); if (t.url) toggleFavorite(t.url, t.title || new URL(t.url).hostname); };
+$("#clear").onclick = () => { visits = []; save("history", visits); render(); };
+setInterval(tick, 10000);
 $("#new").onclick = () => newTab();
 $("#anon").onclick = () => newTab("", true);
 for (const id of ["back", "forward", "reload"]) $("#" + id).onclick = () => call("tab_action", { id: active, action: id });
@@ -138,6 +207,7 @@ addEventListener("keydown", (e) => {
   if (e.ctrlKey && e.shiftKey && k === "n") newTab("", true);
   else if (e.ctrlKey && k === "t") newTab();
   else if (e.ctrlKey && k === "w") closeTab(active);
+  else if (e.ctrlKey && k === "d") $("#star").click();
   else if (e.ctrlKey && k === "l") $("#address input").focus();
   else if (k === "escape" && panel) toggle(panel);
   else return;
@@ -149,6 +219,7 @@ listen("tab", ({ payload }) => {
   if (!t) return;
   if (payload.url) t.url = payload.url;
   if (payload.title) t.title = payload.title;
+  if (payload.url) remember(t);
   render();
 });
 listen("popup", ({ payload }) => newTab(payload.url, payload.incognito));
